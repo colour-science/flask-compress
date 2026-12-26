@@ -77,6 +77,7 @@ def _choose_algorithm(algorithms: tuple[str, ...], accept_encoding: str) -> str 
     # A flag denoting that client requested using any (`*`) algorithm,
     # in case a specific one is not supported by the server
     fallback_to_any = False
+    refused_algos: set[str] = set()
 
     # Map quality factors to requested algorithm names.
     algos_by_quality: defaultdict[float, set[str | None]] = defaultdict(set)
@@ -85,24 +86,21 @@ def _choose_algorithm(algorithms: tuple[str, ...], accept_encoding: str) -> str 
     server_algos_set = set(algorithms)
 
     for part in accept_encoding.lower().split(","):
-        part = part.strip()
-        if ";q=" in part:
-            # If the client associated a quality factor with an algorithm,
-            # try to parse it. We could do the matching using a regex, but
-            # the format is so simple that it would be overkill.
-            algo = part.split(";")[0].strip()
-            try:
-                quality = float(part.split("=")[1].strip())
-            except ValueError:
-                quality = 1.0
-        else:
-            # Otherwise, use the default quality
-            algo = part
-            quality = 1.0
-
+        algo, _, parameters = part.partition(";")
+        algo = algo.strip()
+        quality = 1.0
+        for parameter in parameters.split(";"):
+            name, separator, value = parameter.partition("=")
+            if separator and name.strip() == "q":
+                try:
+                    quality = float(value.strip())
+                except ValueError:
+                    quality = 1.0
         if algo == "*":
             if quality > 0:
                 fallback_to_any = True
+        elif quality <= 0:
+            refused_algos.add(algo)
         elif algo == "identity":  # identity means 'no compression asked'
             algos_by_quality[quality].add(None)
         elif algo in server_algos_set:
@@ -125,7 +123,9 @@ def _choose_algorithm(algorithms: tuple[str, ...], accept_encoding: str) -> str 
                     return server_algo
 
     if fallback_to_any:
-        return algorithms[0]
+        for server_algo in algorithms:
+            if server_algo not in refused_algos:
+                return server_algo
     return None
 
 

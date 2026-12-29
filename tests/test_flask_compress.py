@@ -456,6 +456,19 @@ class CompressionAlgoTests(unittest.TestCase):
         chosen_algorithm = _choose_algorithm(c.enabled_algorithms, "gzip ; q = 0, *")
         self.assertEqual(chosen_algorithm, "br")
 
+    def test_refused_algo_with_multiple_parameters(self) -> None:
+        """Tests that q is found among other parameters"""
+        self.app.config["COMPRESS_ALGORITHM"] = ["gzip", "br", "deflate"]
+        c = Compress(self.app)
+        chosen_algorithm = _choose_algorithm(
+            c.enabled_algorithms, "gzip;foo=bar;q=0, *"
+        )
+        self.assertEqual(chosen_algorithm, "br")
+        chosen_algorithm = _choose_algorithm(
+            c.enabled_algorithms, "gzip;q=0;foo=bar, *"
+        )
+        self.assertEqual(chosen_algorithm, "br")
+
     def test_identity(self) -> None:
         """Tests that identity is understood"""
         accept_encoding = "identity;q=1, br;q=0.5, *;q=0"

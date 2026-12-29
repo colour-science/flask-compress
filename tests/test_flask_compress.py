@@ -433,6 +433,33 @@ class CompressionAlgoTests(unittest.TestCase):
         chosen_algorithm = _choose_algorithm(c.enabled_algorithms, accept_encoding)
         self.assertIsNone(chosen_algorithm)
 
+    def test_refused_algo_not_chosen(self) -> None:
+        """Tests that an algorithm with q=0 is refused, not chosen last"""
+        self.app.config["COMPRESS_ALGORITHM"] = ["gzip", "br", "deflate"]
+        c = Compress(self.app)
+        chosen_algorithm = _choose_algorithm(c.enabled_algorithms, "gzip;q=0")
+        self.assertIsNone(chosen_algorithm)
+        chosen_algorithm = _choose_algorithm(
+            c.enabled_algorithms, "gzip;q=0, br;q=0.5"
+        )
+        self.assertEqual(chosen_algorithm, "br")
+
+    def test_wildcard_skips_refused_algo(self) -> None:
+        """Tests that the wildcard does not select a refused algorithm"""
+        self.app.config["COMPRESS_ALGORITHM"] = ["gzip", "br", "deflate"]
+        c = Compress(self.app)
+        chosen_algorithm = _choose_algorithm(c.enabled_algorithms, "gzip;q=0, *")
+        self.assertEqual(chosen_algorithm, "br")
+
+    def test_refused_algo_with_whitespace(self) -> None:
+        """Tests that whitespace around the q-factor is parsed"""
+        self.app.config["COMPRESS_ALGORITHM"] = ["gzip", "br", "deflate"]
+        c = Compress(self.app)
+        chosen_algorithm = _choose_algorithm(
+            c.enabled_algorithms, "gzip ; q = 0, *"
+        )
+        self.assertEqual(chosen_algorithm, "br")
+
     def test_identity(self) -> None:
         """Tests that identity is understood"""
         accept_encoding = "identity;q=1, br;q=0.5, *;q=0"

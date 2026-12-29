@@ -77,7 +77,6 @@ def _choose_algorithm(algorithms: tuple[str, ...], accept_encoding: str) -> str 
     # A flag denoting that client requested using any (`*`) algorithm,
     # in case a specific one is not supported by the server
     fallback_to_any = False
-    refused_algos: set[str] = set()
 
     # Map quality factors to requested algorithm names.
     algos_by_quality: defaultdict[float, set[str | None]] = defaultdict(set)
@@ -99,8 +98,6 @@ def _choose_algorithm(algorithms: tuple[str, ...], accept_encoding: str) -> str 
         if algo == "*":
             if quality > 0:
                 fallback_to_any = True
-        elif quality <= 0:
-            refused_algos.add(algo)
         elif algo == "identity":  # identity means 'no compression asked'
             algos_by_quality[quality].add(None)
         elif algo in server_algos_set:
@@ -114,7 +111,10 @@ def _choose_algorithm(algorithms: tuple[str, ...], accept_encoding: str) -> str 
     # If the server doesn't support any algorithm that the client requested but
     # there's a special wildcard algorithm request (`*`), choose the first supported
     # algorithm.
-    for _, viable_algos in sorted(algos_by_quality.items(), reverse=True):
+    for quality, viable_algos in sorted(algos_by_quality.items(), reverse=True):
+        if quality <= 0:
+            # q=0 (or below) is a refusal, not a lowest preference.
+            break
         if len(viable_algos) == 1:
             return viable_algos.pop()
         elif len(viable_algos) > 1:
@@ -123,6 +123,12 @@ def _choose_algorithm(algorithms: tuple[str, ...], accept_encoding: str) -> str 
                     return server_algo
 
     if fallback_to_any:
+        refused_algos = {
+            algo
+            for quality, algos in algos_by_quality.items()
+            if quality <= 0
+            for algo in algos
+        }
         for server_algo in algorithms:
             if server_algo not in refused_algos:
                 return server_algo

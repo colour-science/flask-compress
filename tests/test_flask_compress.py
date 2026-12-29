@@ -439,9 +439,7 @@ class CompressionAlgoTests(unittest.TestCase):
         c = Compress(self.app)
         chosen_algorithm = _choose_algorithm(c.enabled_algorithms, "gzip;q=0")
         self.assertIsNone(chosen_algorithm)
-        chosen_algorithm = _choose_algorithm(
-            c.enabled_algorithms, "gzip;q=0, br;q=0.5"
-        )
+        chosen_algorithm = _choose_algorithm(c.enabled_algorithms, "gzip;q=0, br;q=0.5")
         self.assertEqual(chosen_algorithm, "br")
 
     def test_wildcard_skips_refused_algo(self) -> None:
@@ -455,9 +453,7 @@ class CompressionAlgoTests(unittest.TestCase):
         """Tests that whitespace around the q-factor is parsed"""
         self.app.config["COMPRESS_ALGORITHM"] = ["gzip", "br", "deflate"]
         c = Compress(self.app)
-        chosen_algorithm = _choose_algorithm(
-            c.enabled_algorithms, "gzip ; q = 0, *"
-        )
+        chosen_algorithm = _choose_algorithm(c.enabled_algorithms, "gzip ; q = 0, *")
         self.assertEqual(chosen_algorithm, "br")
 
     def test_identity(self) -> None:
